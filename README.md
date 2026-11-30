@@ -38,6 +38,16 @@ Files are processed in filename order, with `.csv` extension matching case-insen
 
 If no CSV files are found, the command succeeds with zero files imported. Database defaults are configured in `src/main/resources/application.properties` and packaged in the JAR. Non-blank `DATABASE_URL`, `DATABASE_USER`, and `DATABASE_PASSWORD` environment variables override those defaults.
 
+## Combine CSV files
+
+After building the JAR, combine the files in a folder without changing their contents:
+
+```powershell
+java -cp target/transactions-filtration-tool-1.0.0.jar com.example.transactionsimporter.CsvFolderCombinator data\files\KreditKarteJauna data\files\KreditKarteJauna-combined.csv
+```
+
+The output must not already exist. Files are combined in filename order, including each original header; a newline is added between files if needed. Since headers and column layouts are preserved, the combined file is not necessarily suitable for the importer.
+
 ## Database tables
 
 - `imported_files` contains the source filename, import timestamp, and row count.
