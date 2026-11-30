@@ -9,13 +9,7 @@ import java.io.PushbackReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public final class CsvFileReader {
     private static final CSVFormat CSV_FORMAT = CSVFormat.DEFAULT.builder()
@@ -49,11 +43,6 @@ public final class CsvFileReader {
                 List<Map<String, String>> rows = new ArrayList<>();
                 while (records.hasNext()) {
                     CSVRecord record = records.next();
-                    if (record.size() != headers.size()) {
-                        throw new IllegalArgumentException(path.getFileName() + " record " + record.getRecordNumber()
-                                + " has " + record.size() + " fields; expected " + headers.size());
-                    }
-
                     Map<String, String> row = new LinkedHashMap<>();
                     for (int i = 0; i < headers.size(); i++) {
                         row.put(headers.get(i), record.get(i));
@@ -74,7 +63,7 @@ public final class CsvFileReader {
             return files
                     .filter(Files::isRegularFile)
                     .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".csv"))
-                    .sorted((first, second) -> first.getFileName().toString().compareTo(second.getFileName().toString()))
+                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))
                     .toList();
         }
     }
