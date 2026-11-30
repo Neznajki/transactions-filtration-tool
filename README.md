@@ -36,7 +36,7 @@ The first CSV row is treated as the header. Each row is stored in `transactions.
 
 Files are processed in filename order, with `.csv` extension matching case-insensitively. A repeated filename replaces that filename's prior rows. Since the database identifies an imported file by its filename (not its full path), importing a same-named file from another folder replaces the existing one. All files in one invocation are imported in a single transaction: if any file is invalid, the invocation makes no partial database changes.
 
-If no CSV files are found, the command succeeds with zero files imported. Database connection settings can be overridden with `DATABASE_URL`, `DATABASE_USER`, and `DATABASE_PASSWORD` environment variables; defaults are `jdbc:postgresql://localhost:5432/transactions`, `transactions`, and `transactions`.
+If no CSV files are found, the command succeeds with zero files imported. Database defaults are configured in `src/main/resources/application.properties` and packaged in the JAR. Non-blank `DATABASE_URL`, `DATABASE_USER`, and `DATABASE_PASSWORD` environment variables override those defaults.
 
 ## Database tables
 
