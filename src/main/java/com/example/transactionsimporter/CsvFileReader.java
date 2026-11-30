@@ -23,6 +23,10 @@ public final class CsvFileReader {
             .get();
 
     public List<Map<String, String>> read(Path path) throws IOException {
+        return read(path, List.of());
+    }
+
+    public List<Map<String, String>> read(Path path, List<String> requiredHeaders) throws IOException {
         try (PushbackReader reader = new PushbackReader(Files.newBufferedReader(path, StandardCharsets.UTF_8), 1)) {
             int firstCharacter = reader.read();
             if (firstCharacter != '\uFEFF' && firstCharacter != -1) {
@@ -37,6 +41,11 @@ public final class CsvFileReader {
 
                 CSVRecord headerRecord = records.next();
                 List<String> headers = validateHeaders(path, headerRecord);
+                for (String requiredHeader : requiredHeaders) {
+                    if (!headers.contains(requiredHeader)) {
+                        throw new IllegalArgumentException(path.getFileName() + " is missing required column: " + requiredHeader);
+                    }
+                }
                 List<Map<String, String>> rows = new ArrayList<>();
                 while (records.hasNext()) {
                     CSVRecord record = records.next();
@@ -75,7 +84,7 @@ public final class CsvFileReader {
         Set<String> uniqueHeaders = new HashSet<>();
         for (int i = 0; i < headerRecord.size(); i++) {
             String header = headerRecord.get(i);
-            if (header.isBlank()) {
+            if (header.isBlank() && i != 0) {
                 throw new IllegalArgumentException(path.getFileName() + " has an empty column name at position " + (i + 1));
             }
             if (!uniqueHeaders.add(header)) {

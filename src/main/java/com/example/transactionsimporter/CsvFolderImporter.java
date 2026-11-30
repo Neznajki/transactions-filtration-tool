@@ -1,9 +1,7 @@
 package com.example.transactionsimporter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -13,18 +11,18 @@ import java.util.List;
 import java.util.Map;
 
 public final class CsvFolderImporter {
+    private static final List<String> REQUIRED_COLUMNS = List.of(
+            "Datums", "Saņēmējs / Maksātājs", "Informācija saņēmējam", "Summa");
     private final DatabaseConfig databaseConfig;
     private final CsvFileReader csvFileReader;
-    private final ObjectMapper objectMapper;
 
     public CsvFolderImporter(DatabaseConfig databaseConfig) {
-        this(databaseConfig, new CsvFileReader(), new ObjectMapper());
+        this(databaseConfig, new CsvFileReader());
     }
 
-    CsvFolderImporter(DatabaseConfig databaseConfig, CsvFileReader csvFileReader, ObjectMapper objectMapper) {
+    CsvFolderImporter(DatabaseConfig databaseConfig, CsvFileReader csvFileReader) {
         this.databaseConfig = databaseConfig;
         this.csvFileReader = csvFileReader;
-        this.objectMapper = objectMapper;
     }
 
     public ImportSummary importFolder(Path folder) throws Exception {
@@ -37,7 +35,7 @@ public final class CsvFolderImporter {
             try {
                 int recordCount = 0;
                 for (Path csvFile : csvFiles) {
-                    List<Map<String, String>> rows = csvFileReader.read(csvFile);
+                    List<Map<String, String>> rows = csvFileReader.read(csvFile, REQUIRED_COLUMNS);
                     recordCount += replaceFileRecords(connection, csvFile.getFileName().toString(), rows);
                 }
                 connection.commit();
@@ -62,33 +60,34 @@ public final class CsvFolderImporter {
     }
 
     private int replaceFileRecords(Connection connection, String filename, List<Map<String, String>> rows)
-            throws SQLException, IOException {
+            throws SQLException {
         try (PreparedStatement upsertFile = connection.prepareStatement(
-                "INSERT INTO imported_files (filename, record_count) VALUES (?, 0) "
-                        + "ON CONFLICT (filename) DO UPDATE SET imported_at = CURRENT_TIMESTAMP, record_count = 0");
+                "INSERT INTO files (file_name) VALUES (?) "
+                        + "ON CONFLICT (file_name) DO UPDATE SET last_import = CURRENT_TIMESTAMP RETURNING id");
              PreparedStatement deleteRecords = connection.prepareStatement(
-                     "DELETE FROM transactions WHERE filename = ?");
+                     "DELETE FROM records WHERE file_id = ?");
              PreparedStatement insertRecord = connection.prepareStatement(
-                     "INSERT INTO transactions (filename, record_number, data) VALUES (?, ?, ?::jsonb)")) {
+                     "INSERT INTO records (file_id, row_num, datums, sanemejs, information, summa) VALUES (?, ?, ?, ?, ?, ?)")) {
             upsertFile.setString(1, filename);
-            upsertFile.executeUpdate();
-            deleteRecords.setString(1, filename);
+            int fileId;
+            try (var result = upsertFile.executeQuery()) {
+                result.next();
+                fileId = result.getInt(1);
+            }
+            deleteRecords.setInt(1, fileId);
             deleteRecords.executeUpdate();
 
             for (int i = 0; i < rows.size(); i++) {
-                insertRecord.setString(1, filename);
+                Map<String, String> row = rows.get(i);
+                insertRecord.setInt(1, fileId);
                 insertRecord.setInt(2, i + 1);
-                insertRecord.setString(3, objectMapper.writeValueAsString(rows.get(i)));
+                insertRecord.setString(3, row.get("Datums"));
+                insertRecord.setString(4, row.get("Saņēmējs / Maksātājs"));
+                insertRecord.setString(5, row.get("Informācija saņēmējam"));
+                insertRecord.setString(6, row.get("Summa"));
                 insertRecord.addBatch();
             }
             insertRecord.executeBatch();
-
-            try (PreparedStatement updateCount = connection.prepareStatement(
-                    "UPDATE imported_files SET record_count = ? WHERE filename = ?")) {
-                updateCount.setInt(1, rows.size());
-                updateCount.setString(2, filename);
-                updateCount.executeUpdate();
-            }
         }
         return rows.size();
     }

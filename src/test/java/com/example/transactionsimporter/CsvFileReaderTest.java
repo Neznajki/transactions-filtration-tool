@@ -39,6 +39,16 @@ class CsvFileReaderTest {
     }
 
     @Test
+    void acceptsBlankFirstHeaderAndChecksRequiredHeadersForEmptyFiles(@TempDir Path folder) throws IOException {
+        Path csv = folder.resolve("transactions.csv");
+        Files.writeString(csv, "\"\",Datums,Summa\n,01.01.2020,10\n");
+        assertEquals("01.01.2020", reader.read(csv, List.of("Datums", "Summa")).get(0).get("Datums"));
+
+        Files.writeString(csv, "\"\",Datums\n");
+        assertThrows(IllegalArgumentException.class, () -> reader.read(csv, List.of("Datums", "Summa")));
+    }
+
+    @Test
     void rejectsRowsWithDifferentFieldCount(@TempDir Path folder) throws IOException {
         Path csv = folder.resolve("wrong-width.csv");
         Files.writeString(csv, "id,amount\n1\n");
