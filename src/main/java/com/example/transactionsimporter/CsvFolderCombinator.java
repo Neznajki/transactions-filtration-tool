@@ -1,8 +1,8 @@
  package com.example.transactionsimporter;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -30,22 +30,24 @@ public final class CsvFolderCombinator {
             throw new IllegalArgumentException("No CSV files found in: " + folder);
         }
 
-        try (OutputStream destination = Files.newOutputStream(output, StandardOpenOption.CREATE_NEW)) {
-            int lastByte = -1;
-            byte[] buffer = new byte[8192];
+        if (Files.exists(output)) {
+            Files.delete(output);
+        }
+
+        try (BufferedWriter destination = Files.newBufferedWriter(output, StandardOpenOption.CREATE_NEW)) {
+            String header = null;
             for (Path file : files) {
-                try (InputStream source = Files.newInputStream(file)) {
-                    int length = source.read(buffer);
-                    if (length == -1) {
-                        continue;
-                    }
-                    if (lastByte != -1 && lastByte != '\n' && lastByte != '\r') {
+                try (BufferedReader source = Files.newBufferedReader(file)) {
+                    String line;
+                    while ((line = source.readLine()) != null) {
+                        if (header == null) {
+                            header = line;
+                        } else if (line.contains("Saņēmējs / Maksātājs")) {
+                            continue;
+                        }
+                        destination.write(line);
                         destination.write('\n');
                     }
-                    do {
-                        destination.write(buffer, 0, length);
-                        lastByte = buffer[length - 1] & 0xff;
-                    } while ((length = source.read(buffer)) != -1);
                 }
             }
         }

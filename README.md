@@ -40,13 +40,13 @@ If no CSV files are found, the command succeeds with zero files imported. Databa
 
 ## Combine CSV files
 
-After building the JAR, combine the files in a folder without changing their contents:
+After building the JAR, combine the files in a folder:
 
 ```powershell
 java -cp target/transactions-filtration-tool-1.0.0.jar com.example.transactionsimporter.CsvFolderCombinator data\files\KreditKarteJauna data\files\KreditKarteJauna-combined.csv
 ```
 
-The output must not already exist. Files are combined in filename order, including each original header; a newline is added between files if needed. Since headers and column layouts are preserved, the combined file is not necessarily suitable for the importer.
+The output must not already exist. Files are combined in filename order, keeping the first line once and removing subsequent identical lines. Other lines are retained, and line endings are normalized to LF. Different headers and column layouts are not normalized, so the combined file is not necessarily suitable for the importer.
 
 ## Database tables
 

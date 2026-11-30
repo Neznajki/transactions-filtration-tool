@@ -21,9 +21,20 @@ class CsvFolderCombinatorTest {
         Path output = folder.resolve("combined.csv");
 
         assertEquals(3, new CsvFolderCombinator().combine(folder, output));
-        assertEquals("a,b\n1,ä\nx,y,z\r\n2,\"multi\nline\",3\r\n", Files.readString(output));
+        assertEquals("a,b\n1,ä\nx,y,z\n2,\"multi\nline\",3\n", Files.readString(output));
         assertThrows(IOException.class, () -> new CsvFolderCombinator().combine(folder, output));
-        assertEquals("a,b\n1,ä\nx,y,z\r\n2,\"multi\nline\",3\r\n", Files.readString(output));
+        assertEquals("a,b\n1,ä\nx,y,z\n2,\"multi\nline\",3\n", Files.readString(output));
+    }
+
+    @Test
+    void keepsFirstHeaderOnlyAndPreservesDifferentRows(@TempDir Path folder) throws IOException {
+        String header = "\"\",Datums,Saņēmējs / Maksātājs,Informācija saņēmējam,Summa,Atlikums";
+        Files.writeString(folder.resolve("a.csv"), header + "\r\nfirst\r\n" + header + "\r\n");
+        Files.writeString(folder.resolve("b.csv"), header + "\nother,header\nsecond");
+        Path output = folder.resolve("combined.csv");
+
+        assertEquals(2, new CsvFolderCombinator().combine(folder, output));
+        assertEquals(header + "\nfirst\nother,header\nsecond\n", Files.readString(output));
     }
 
     @Test
